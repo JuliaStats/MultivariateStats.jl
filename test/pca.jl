@@ -202,6 +202,12 @@ import SparseArrays
         @test eltype(func(MM)) == Float32
     end
 
+    # type stability
+    for model in (M, MM, fit(PCA, Z; mean=0, maxoutdim=3))
+        @inferred predict(model, X)
+        @inferred reconstruct(model, Y)
+    end
+
     # views
     M = fit(PCA, view(X, :, 1:500), pratio=0.85)
 
