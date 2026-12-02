@@ -154,7 +154,12 @@ using StableRNGs
     M = fit(MetricMDS, Δ, maxoutdim=2, distances=true, initial=Z, metric=(x...)->(@. 2+log(x[1])), tol=1e-6)
     @test stress(M) ≈ 0.1123 atol=1e-2
     M = fit(MetricMDS, Δ, maxoutdim=2, distances=true, initial=Z, metric=isotonic, tol=1e-6)
-    @test stress(M) ≈ 0.234 atol=1e-2
+    @test stress(M) < 1e-4
+    # Pairwise distances in one dimension already have the right ordinal fit.
+    Z = [0.0 3.0 1.0 7.0]
+    Δ = MultivariateStats.L2distance(Z)
+    M = fit(MetricMDS, Δ, maxoutdim=1, distances=true, initial=Z, metric=isotonic)
+    @test stress(M) ≈ 0 atol=1e-12
 
     # loadings when the Gramian has fewer positive eigenvalues than there are points
     X = randn(2, 100)
