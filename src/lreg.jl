@@ -162,42 +162,58 @@ Solve the isotonic regression problem using the pool adjacent violators algorith
 Here `x` is the regressor vector, `y` is response vector, and `w` is an optional
 weights vector.
 
-The function returns a prediction vector of the same size as the regressor vector `x`.
+Predictions are returned in the original observation order. Equal regressors have
+the same prediction. Weights must be nonnegative.
 """
 function isotonic(x::AbstractVector{<:Real}, y::AbstractVector{T},
                   w::AbstractVector{T} = ones(T, length(y))) where {T<:Real}
     n = length(x)
-    n == length(y) || throw(DimensionMismatch("Dimensions of x and y mismatch."))
-
+    n == length(y) == length(w) || throw(DimensionMismatch("Dimensions of x, y and w mismatch."))
     idx = sortperm(x)
+    F = promote_type(Float64, T)
+    sums = F[]
+    weights = F[]
+    ends = Int[]
 
-    # PVA algorithm
-    J = map(i->(Float64(y[i]*w[i]), w[i], [i]), idx)
     i = 1
-    B₀ = J[i]
-    while i < length(J)
-        B₊ = J[i+1]
-        if B₀[1] <= B₊[1] # step 1
-            B₀ = B₊
-            i += 1
-        else # step 2
-            ww = B₀[2] + B₊[2]
-            J[i] = ((B₀[1]*B₀[2]+B₊[1]*B₊[2])/ww, ww, append!(B₀[3], B₊[3]))
-            deleteat!(J, i+1)
-            B₀ = J[i]
-            while i > 1 # step 2.1
-                B₋ = J[i-1]
-                if B₀[1] <= B₋[1]
-                    ww = B₀[2] + B₋[2]
-                    J[i] = ((B₀[1]*B₀[2]+B₋[1]*B₋[2])/ww, ww, append!(B₀[3], B₋[3]))
-                    deleteat!(J, i-1)
-                    i-=1
-                else
-                    break
-                end
+    while i <= n
+        # Equal regressors must form one block before pooling with their neighbours.
+        first = i
+        total = zero(F)
+        weight = zero(F)
+        while true
+            j = idx[i]
+            w[j] >= 0 || throw(ArgumentError("Weights must be nonnegative."))
+            if w[j] > 0
+                weight += w[j]
+                total += F(w[j]) * y[j]
             end
+            i += 1
+            (i > n || x[idx[i]] != x[idx[first]]) && break
         end
-    end
-    [y for (y,w,ii) in J for i in sort(ii)]
-end
+        iszero(weight) && continue
 
+        while !isempty(ends) && sums[end] / weights[end] > total / weight
+            total += pop!(sums)
+            weight += pop!(weights)
+            pop!(ends)
+        end
+        push!(sums, total)
+        push!(weights, weight)
+        push!(ends, i - 1)
+    end
+
+    # A zero-weight group may take the fitted value of either neighbour.
+    isempty(ends) && return zeros(F, n)
+    ends[end] = n
+    fitted = Vector{F}(undef, n)
+    first = 1
+    for k in eachindex(ends)
+        value = sums[k] / weights[k]
+        for i in first:ends[k]
+            fitted[idx[i]] = value
+        end
+        first = ends[k] + 1
+    end
+    return fitted
+end

@@ -189,8 +189,17 @@ using StableRNGs
     xx = [3.3, 3.3, 3.3, 6, 7.5, 7.5]
     yy = [4, 5, 1, 6, 8, 7.0]
     a = isotonic(xx, yy)
-    b = [[1,2,3],[4],[5,6]]
     @test a ≈ xx atol=0.1
+
+    y = [0.52, 0.58, -1.91, -1.12, -1.04]
+    @test isotonic(1:5, y) ≈ fill(sum(y) / 5, 5)
+    @test isotonic(5:-1:1, 5:-1:1) == 5:-1:1
+    @test isotonic([2, 1, 2], [0, 4, 10], [1, 3, 2]) ≈ [20/3, 4, 20/3]
+    @test isotonic(1:3, [4, 1, 0], [1, 2, 3]) == ones(3)
+    @test isotonic(1:4, [9, 2, 4, -1], [0, 1, 1, 0]) == [2, 2, 4, 4]
+    @test isempty(isotonic(Int[], Int[]))
+    @test_throws ArgumentError isotonic(1:2, [1, 2], [1, -1])
+    @test_throws DimensionMismatch isotonic(1:2, [1, 2], [1])
 
     ## using various types
     @testset for (T, TR) in [(Int,Float64), (Float32, Float32)]
